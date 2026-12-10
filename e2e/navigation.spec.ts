@@ -150,8 +150,7 @@ test("a transaction row opens its form and a delete can be undone", async ({
   await create.getByLabel("Amount").fill("12");
   await create.getByLabel("Comment").fill("Undo me");
   await create.getByRole("button", { name: "Save" }).click();
-  await expect(create.getByLabel("Amount")).toHaveValue("");
-  await create.getByRole("button", { name: "Close" }).first().click();
+  await expect(create).toBeHidden();
 
   const row = main.getByText("Undo me");
   await row.click();
@@ -261,7 +260,6 @@ test("a due planned row is paid in one click and can be undone", async ({
   await dialog.getByLabel("Amount").fill("7");
   await dialog.getByLabel("Comment").fill("Pay me");
   await dialog.getByRole("button", { name: "Save" }).click();
-  await dialog.getByRole("button", { name: "Close" }).first().click();
   await expect(dialog).toBeHidden();
 
   const row = page

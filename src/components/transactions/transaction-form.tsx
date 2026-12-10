@@ -7,7 +7,7 @@ import { Schema } from "effect";
 import { MinusIcon, PlusIcon } from "lucide-react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import { AmountInput } from "~/components/app/amount-input";
@@ -204,7 +204,7 @@ type SubmitResult = {
 };
 
 export type TransactionFormProps = {
-  /** "create" keeps the form open for the next entry; others close on save */
+  /** Every mode calls `onDone` after a save; "create" picks the new-entry defaults */
   mode: "create" | "edit" | "submit";
   initial?: TransactionFormValues;
   /** Accounts the edited row uses stay selectable even if inactive */
@@ -254,7 +254,6 @@ export function TransactionForm({
   ];
   const toastError = useToastError();
   const labelText = useDebtLabelText();
-  const amountRef = useRef<HTMLInputElement>(null);
   const [linkedTouched, setLinkedTouched] = useState(mode !== "create");
   const [pending, setPending] = useState(false);
 
@@ -415,20 +414,7 @@ export function TransactionForm({
         }
       }
 
-      if (mode === "create") {
-        // keep date, kind, accounts, category; clear the per-entry fields
-        form.reset({
-          ...values,
-          amount: "",
-          linkedAmount: "",
-          comment: "",
-          counterparty: null,
-        });
-        setLinkedTouched(false);
-        requestAnimationFrame(() => amountRef.current?.focus());
-      } else {
-        onDone();
-      }
+      onDone();
     } catch (error) {
       toastError(error);
     } finally {
@@ -574,10 +560,6 @@ export function TransactionForm({
                 </FieldLabel>
                 <AmountInput
                   {...field}
-                  ref={(element) => {
-                    field.ref(element);
-                    amountRef.current = element;
-                  }}
                   id={`${formId}-amount`}
                   autoFocus={mode === "create"}
                   placeholder={t("amountHint")}

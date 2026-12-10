@@ -49,36 +49,29 @@ test("records money on a new account, plans the next payment and reports it", as
     await expect(page.getByText(ACCOUNT)).toBeVisible();
   });
 
-  await test.step("record an expense and an income in one sitting", async () => {
+  await test.step("record an expense and an income", async () => {
     await page.goto("/transactions");
-    await page
-      .locator("main")
-      .getByRole("button", { name: "Add transaction" })
-      .click();
-
+    const add = page.locator("main").getByRole("button", {
+      name: "Add transaction",
+    });
     const dialog = page.getByRole("dialog", { name: "New transaction" });
+
+    await add.click();
     await dialog.getByLabel("Amount").fill("250");
     await pickCategory(page, dialog, "Groceries");
     await pickOption(page, dialog, "Account", new RegExp(ACCOUNT));
     await dialog.getByLabel("Comment").fill("Weekly shop");
     await dialog.getByRole("button", { name: "Save" }).click();
+    // a successful save closes the dialog
+    await expect(dialog).toBeHidden();
 
-    await expect(page.getByText("Weekly shop").first()).toBeVisible();
-    // creating keeps the dialog open for the next entry, with the per-entry
-    // fields cleared and the account kept
-    await expect(dialog.getByLabel("Amount")).toHaveValue("");
-    await expect(dialog.getByLabel("Account", { exact: true })).toContainText(
-      ACCOUNT,
-    );
-
+    await add.click();
     await dialog.getByRole("tab", { name: "Income" }).click();
     await dialog.getByLabel("Amount").fill("3000");
     await pickCategory(page, dialog, "Salary");
+    await pickOption(page, dialog, "Account", new RegExp(ACCOUNT));
     await dialog.getByLabel("Comment").fill("September pay");
     await dialog.getByRole("button", { name: "Save" }).click();
-    await expect(dialog.getByLabel("Amount")).toHaveValue("");
-
-    await dialog.getByRole("button", { name: "Close" }).first().click();
     await expect(dialog).toBeHidden();
 
     const list = page.locator("main");
@@ -109,9 +102,6 @@ test("records money on a new account, plans the next payment and reports it", as
     await pickOption(page, dialog, "Account", new RegExp(ACCOUNT));
     await dialog.getByLabel("Comment").fill("Streaming");
     await dialog.getByRole("button", { name: "Save" }).click();
-    await expect(dialog.getByLabel("Amount")).toHaveValue("");
-
-    await dialog.getByRole("button", { name: "Close" }).first().click();
     await expect(dialog).toBeHidden();
     await expect(page.locator("main").getByText("Streaming")).toBeVisible();
   });

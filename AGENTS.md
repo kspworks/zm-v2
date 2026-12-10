@@ -121,8 +121,7 @@ and swept after a day by the midnight job.
   deletes, restores and upserts already give the same result on a repeat and
   don't take a key.
 - The client makes one key per intent with `useIdempotencyKey`, reuses it
-  for every Save of that entry, and renews it after a success (a create form
-  that stays open for the next entry renews on each save).
+  for every Save of that entry, and renews it after a success.
 
 ## Errors
 

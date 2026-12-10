@@ -161,9 +161,6 @@ test("adds a transaction from the bottom drawer", async ({ page }) => {
   await save.scrollIntoViewIfNeeded();
   await expect(save).toBeInViewport();
   await save.click();
-  await expect(drawer.getByLabel("Amount")).toHaveValue("");
-
-  await drawer.getByRole("button", { name: "Close" }).first().click();
   await expect(drawer).toBeHidden();
   await expect(page.locator("main").getByText("Cat food")).toBeVisible();
   await expectNoHorizontalScroll(page);

@@ -82,7 +82,7 @@ function PlannedForm({
   }
 
   const create = useMutation(trpc.planned.create.mutationOptions());
-  // the create form stays open for the next entry, so each save gets a key
+  // one key per opened form: it unmounts on close, so the next one is fresh
   const idempotency = useIdempotencyKey();
   const update = useMutation(trpc.planned.updateSchedule.mutationOptions());
 
@@ -142,7 +142,6 @@ function PlannedForm({
             schedule: repeat,
             idempotencyKey: idempotency.key,
           });
-          idempotency.renew();
         }
 
         await invalidate();

@@ -38,7 +38,8 @@ export function TransactionFormDialog({
 
   const create = useMutation(trpc.transactions.create.mutationOptions());
   const update = useMutation(trpc.transactions.update.mutationOptions());
-  // the create form stays open for the next entry, so each save gets a key
+  // the dialog stays mounted, so the key is renewed whenever it closes, after
+  // a save or when the entry is abandoned
   const idempotency = useIdempotencyKey();
   const close = () => {
     idempotency.renew();
@@ -80,10 +81,6 @@ export function TransactionFormDialog({
                   ...input,
                   idempotencyKey: idempotency.key,
                 });
-
-            if (!row) {
-              idempotency.renew();
-            }
 
             await invalidate();
 
