@@ -25,9 +25,7 @@ import { formatDisplayDate } from "~/lib/dates";
 import { useTRPC } from "~/trpc/react";
 
 export type PlannedDialogState =
-  | { mode: "create" }
-  | { mode: "schedule"; row: TransactionRowData }
-  | null;
+  { mode: "create" } | { mode: "schedule"; row: TransactionRowData } | null;
 
 const hasErrors = (repeat: RepeatState, startDate: string) => {
   const errors = repeatErrors(repeat, startDate);
