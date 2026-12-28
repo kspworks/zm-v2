@@ -15,6 +15,8 @@ in the [README](README.md#configuration).
 1. [Create a Vercel account](https://vercel.com/signup) or [log in](https://vercel.com/login).
 2. [Connect your GitHub/GitLab account](https://vercel.com/account/settings/authentication) if you haven't yet.
 3. Fork this repository (only the `main` branch is needed).
+   Vercel deploys `main` only: `vercel.json` turns the previews of other
+   branches off.
 4. [Import the fork into Vercel](https://vercel.com/new) with the default settings and press `Deploy`.
 5. The first deploy fails with `Invalid environment variables`. That's expected: click `Go to Project`.
 6. Open the `Storage` tab, pick `Neon (Serverless Postgres)` and click `Create`:
