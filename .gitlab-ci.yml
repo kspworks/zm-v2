@@ -8,11 +8,11 @@
 # SSH_CONNECT            [deploy user]@[host]
 # SSH_PRIVATE_KEY_BASE64 the deploy user's private key, base64-encoded
 
+# Pipelines for merge requests and "main" only, so a branch with an open merge request gets one pipeline, not two
 workflow:
   rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_COMMIT_BRANCH == "main"
-      when: always
-    - when: never
 
 stages:
   - test
@@ -41,8 +41,63 @@ test:
     - pnpm install --frozen-lockfile
     - pnpm exec biome ci --colors=off .
     - pnpm run typecheck
-    - pnpm run test
-    - pnpm run test:tz
+    - pnpm run test --reporter=default --reporter=junit --outputFile.junit=junit-test.xml
+    - pnpm run test:tz --reporter=default --reporter=junit --outputFile.junit=junit-tz.xml
+  artifacts:
+    when: always
+    expire_in: 1 week
+    # shows the results in the merge request
+    reports:
+      junit: junit-*.xml
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == "main"
+
+# The checks that only merge requests need, mainly for Renovate's upgrades: dead
+# code, migrations that no longer match the schema, and the browser tests
+# against the standalone bundle. The same as in .github/workflows/ci.yml.
+browser:
+  stage: test
+  image: node:24
+  services:
+    - name: postgres:15-alpine
+      alias: postgres
+  variables:
+    POSTGRES_USER: "zm"
+    POSTGRES_PASSWORD: "zm"
+    # starts out empty, for the migrations; the browser tests create "zm_e2e"
+    POSTGRES_DB: "zm_empty"
+    TEST_DB_AUTOSTART: "0"
+    DATABASE_URL: "postgresql://zm:zm@postgres:5432/zm_empty"
+    E2E_DATABASE_URL: "postgresql://zm:zm@postgres:5432/zm_e2e?idle_timeout=2"
+    E2E_PREBUILT: "1"
+    PLAYWRIGHT_JUNIT_OUTPUT_FILE: "junit-browser.xml"
+    COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
+    NEXT_TELEMETRY_DISABLED: "1"
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+  script:
+    - corepack enable
+    - pnpm install --frozen-lockfile
+    - pnpm run knip
+    - pnpm run db:migrate
+    - pnpm run db:check
+    # generating against the committed snapshot must find nothing new
+    - pnpm run db:generate --name ci-drift-check
+    - git diff --exit-code --stat -- drizzle
+    - test -z "$(git status --porcelain -- drizzle)"
+    - SKIP_ENV_VALIDATION=1 pnpm run build:selfhosted
+    - pnpm exec playwright install --with-deps chromium
+    - pnpm run test:e2e --reporter=list,html,junit
+  artifacts:
+    when: always
+    expire_in: 1 week
+    paths:
+      - playwright-report/
+      - test-results/
+    # shows the results in the merge request
+    reports:
+      junit: junit-browser.xml
 
 # The runtime image (Dockerfile target "runner"), tagged with the commit and
 # "latest". BUILD_DOTENV reaches the build as a secret mount, so none of it is
@@ -55,6 +110,12 @@ build:
   services:
     - docker:29-dind
   needs: [test]
+  rules:
+    # a schedule must not rebuild and redeploy production
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+      when: never
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == "main"
   variables:
     DOCKER_TLS_CERTDIR: "/certs"
     IMAGE: "$CI_REGISTRY_IMAGE/app"
@@ -97,7 +158,8 @@ build:
       docker run --rm -i --network smoke --env-file smoke.env -e SMOKE_DIR=/app
       --read-only --tmpfs /tmp --tmpfs /app/.next/cache
       "$IMAGE:$CI_COMMIT_SHA" sh -s < smoke-standalone.sh
-    - docker push --all-tags "$IMAGE"
+    # merge requests only prove that the image builds and boots
+    - if [ "$CI_COMMIT_BRANCH" = "main" ]; then docker push --all-tags "$IMAGE"; fi
 
 # Pulls the new image on the server, migrates, then recreates web and cron
 # (redis only when its image or settings changed). A failed migration stops
@@ -113,7 +175,9 @@ deploy:production:
   environment:
     name: production
   rules:
-    - if: $PROD_OUT_PATH && $SSH_CONNECT
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+      when: never
+    - if: $CI_COMMIT_BRANCH == "main" && $PROD_OUT_PATH && $SSH_CONNECT
       when: on_success
     - when: never
   before_script:

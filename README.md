@@ -262,24 +262,40 @@ bootstrap it seeds a few months of demo data through the API
 
 #### Upgrading dependencies
 
+[Renovate](https://docs.renovatebot.com) runs weekly from the separate
+`renovate-runner` GitLab project, which holds its token, its schedule and the
+rules shared by all projects. `renovate.json` points to those rules.
+
+- All minor and patch updates arrive in one merge request, and each major in
+  its own. Both include the release notes.
+- **Merging deploys to production**, like any push to `main`. Nothing is merged
+  automatically.
+- pnpm, the `engines` and the `overrides` in `pnpm-workspace.yaml` are updated
+  by hand.
+
+To start a run by hand, press "play" on the schedule in `renovate-runner`. To
+upgrade without Renovate:
+
 ```shell
-pnpm check-updates -u && pnpm install
+pnpm check-updates --peer -u   # --peer skips the versions that other packages don't support yet
+pnpm install && pnpm dedupe
 pnpm test && pnpm test:e2e
 ```
 
-pnpm installs only versions published at least a day ago
-(`minimumReleaseAge` in `pnpm-workspace.yaml`).
+Both ways install only versions published at least a day ago
+(`minimumReleaseAge` in `pnpm-workspace.yaml` and in Renovate's rules).
 
 ### CI
 
-- **GitHub Actions** (`.github/workflows/`) gates pull requests, mostly
-  Dependabot's: `biome ci`, `knip`, the typecheck, both test runs, the
+- **GitHub Actions** (`.github/workflows/`) gates pull requests on GitHub, such
+  as Dependabot's security fixes: `biome ci`, `knip`, the typecheck, both test runs, the
   migration drift check, a smoke test of the standalone bundle
   (`smoke-standalone.sh`) and the browser tests against that bundle.
-- **GitLab** (`.gitlab-ci.yml`) runs lint, typecheck and tests on `main`.
-  Once they pass it builds the Docker image, has it migrate an empty
-  database and render a page from a read-only filesystem, pushes it to the
-  registry and deploys it to the server
+- **GitLab** (`.gitlab-ci.yml`) runs lint, typecheck and tests on `main` and on
+  merge requests, which also get `knip`, the migration drift check and the
+  browser tests. Then it builds the Docker image and has it migrate an empty
+  database and render a page from a read-only filesystem. Only `main` pushes
+  the image to the registry and deploys it to the server
   (see [SELF-HOSTING.md](SELF-HOSTING.md#self-hosted-with-docker-gitlab-deploy)).
 
 ## License
